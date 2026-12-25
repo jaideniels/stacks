@@ -24,7 +24,13 @@ The stack: Flask, Flask-SQLAlchemy on MySQL (through `pymysql`), Flask-Migrate (
 - `app/routes.py` holds every endpoint, grouped into the `admin`, `stacks`, `cards` and `scores` blueprints, all under `/v1`.
 - `config.py` defines `Config` (local MySQL) and `ProductionConfig` (the DigitalOcean MySQL).
 - `migrations/` is Alembic, with one `create` revision so far.
-- `boot.sh` starts gunicorn on `:8080` from `venv/`. As of 2026-12-24 the local `venv/` is broken, because its Python no longer exists. Recreate it from `requirements.txt` before running locally.
+- `boot.sh` starts gunicorn on `:8080` from `venv/`. As of 2026-12-24 the local `venv/` is broken, because its Python no longer exists. Recreate it with Python 3.12 from `requirements.txt` before running locally.
+- **Python and dependencies:** `.python-version` pins **Python 3.12**, and `requirements.txt` (pip) is the **only** dependency file.
+  - DigitalOcean's buildpack refuses to build when more than one dependency file is present, which is why `Pipfile` and `Pipfile.lock` were removed.
+  - It no longer supports Python 3.9 or 3.11 and older.
+  - pyenv also reads `.python-version`, so `python3` in this folder needs `pyenv install 3.12`.
+- **Keep `setuptools` pinned in `requirements.txt`.** `flask-marshmallow` 0.14 imports `distutils`, which Python 3.12 removed. The `setuptools` package provides a replacement. Upgrading `flask-marshmallow` instead would require a newer Flask.
+- **Before changing dependencies,** check that every pin has a prebuilt Linux build for 3.12, so DigitalOcean doesn't have to compile anything: `pip download --only-binary=:all: --platform manylinux2014_x86_64 --python-version 3.12 --no-deps <pin>`.
 - `todo` is a loose task list.
 
 ## Running
