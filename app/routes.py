@@ -1,4 +1,4 @@
-from flask_smorest import Blueprint
+from flask_smorest import Blueprint, abort
 from flask.views import MethodView
 from flask import request
 
@@ -69,8 +69,29 @@ class StackById(MethodView):
     @stacks_blp.response(200, StackSchema)
     @auth.login_required
     def get(self, stack_id):
-        stack = db.session.query(Stack).get_or_404(stack_id)
+        user = db.session.query(User).filter(User.name == auth.current_user()).one()
+        stack = db.session.query(Stack).\
+            filter(Stack.id == stack_id, Stack.users.any(User.id == user.id)).one_or_none()
+
+        # 404 rather than 403 for other users' stacks, so stack ids aren't revealed
+        if stack is None:
+            abort(404)
         return stack
+
+    @stacks_blp.response(204)
+    @auth.login_required
+    def delete(self, stack_id):
+        # Removes the stack from the current user's stacks: only the user/stack link is
+        # deleted. The stack, its cards and everyone's scores stay, and other users who
+        # have the stack keep it. (Real deletion waits for card/stack ownership.)
+        user = db.session.query(User).filter(User.name == auth.current_user()).one()
+        link = db.session.query(UserStack).\
+            filter(UserStack.user_id == user.id, UserStack.stack_id == stack_id).one_or_none()
+
+        if link is None:
+            abort(404)
+        db.session.delete(link)
+        db.session.commit()
 
 
 @cards_blp.route('/cards/')
